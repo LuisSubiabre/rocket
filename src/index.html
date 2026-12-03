@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Rocket</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-theme="nebulosa" data-mode="ventana" data-edge="abajo">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-rocket" viewBox="0 0 24 24"><path d="M12 2c3 2.2 4.6 5.6 4.6 9.3V16H7.4v-4.7C7.4 7.6 9 4.2 12 2z" fill="currentColor" opacity=".95"/><circle cx="12" cy="9.5" r="1.7" fill="var(--bg2)"/><path d="M7.4 12.5 4.5 15.6V18l2.9-1.4zM16.6 12.5l2.9 3.1V18l-2.9-1.4z" fill="var(--accent)"/><path d="M10 17h4l-2 4.5z" fill="#ffb070"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.5" fill="none"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6" stroke="currentColor" stroke-width="1.5" fill="none"/><path d="M16 16l4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.4" fill="none"/><path d="M3.5 12h17M12 3.5c2.6 2.6 2.6 14.4 0 17M12 3.5c-2.6 2.6-2.6 14.4 0 17" stroke="currentColor" stroke-width="1.4" fill="none"/></symbol>
+  </svg>
+
+  <div id="shell">
+    <canvas id="stars"></canvas>
+    <div id="aurora"></div>
+
+    <div id="main">
+      <header id="header">
+        <div id="dragzone" class="brand">
+          <svg class="logo"><use href="#i-rocket"/></svg>
+          <span class="title">rocket</span>
+          <span id="clock"></span>
+        </div>
+        <div class="actions">
+          <button id="btnAdd" class="icon-btn" title="agregar (Ctrl+N)"><svg><use href="#i-plus"/></svg></button>
+          <button id="btnSettings" class="icon-btn" title="configuración (Ctrl+,)"><svg><use href="#i-gear"/></svg></button>
+          <button id="btnClose" class="icon-btn" title="cerrar (Esc)"><svg><use href="#i-close"/></svg></button>
+        </div>
+      </header>
+      <nav id="tabs"></nav>
+      <section id="grid"></section>
+      <div id="empty" hidden>
+        <svg class="empty-rocket"><use href="#i-rocket"/></svg>
+        <p class="empty-title">tu universo está vacío</p>
+        <p class="empty-sub">arrastra aquí programas, accesos directos o carpetas</p>
+        <button id="emptyAdd" class="ghost-btn">o agrega uno manualmente</button>
+      </div>
+      <div id="noresults" hidden>sin resultados para «<span id="nrq"></span>»</div>
+    </div>
+
+    <div id="bartools">
+      <button id="barSettings" class="icon-btn" title="configuración"><svg><use href="#i-gear"/></svg></button>
+      <button id="barClose" class="icon-btn" title="cerrar"><svg><use href="#i-close"/></svg></button>
+    </div>
+
+    <div id="drop" hidden><div class="drop-box"><svg><use href="#i-rocket"/></svg><span>suelta para agregar a rocket</span></div></div>
+
+    <div id="menu" class="ctx" hidden></div>
+
+    <div id="modal" class="overlay" hidden>
+      <form id="itemForm" class="card" autocomplete="off">
+        <h2 id="modalTitle">agregar</h2>
+        <label class="field"><span>nombre</span><input id="fName" required maxlength="60" /></label>
+        <label class="field"><span>programa, carpeta o sitio web</span>
+          <div class="row"><input id="fTarget" required placeholder="C:\ruta\programa.exe  o  https://…" /><button type="button" id="fPick" class="ghost-btn">elegir…</button></div>
+        </label>
+        <label class="field"><span>grupo</span><select id="fGroup"></select></label>
+        <div class="card-actions">
+          <button type="button" id="fCancel" class="ghost-btn">cancelar</button>
+          <button type="submit" class="primary-btn">guardar</button>
+        </div>
+      </form>
+    </div>
+
+    <div id="settings" hidden>
+      <header class="set-head" id="setDrag">
+        <h2>configuración</h2>
+        <button id="setDone" class="primary-btn">listo</button>
+      </header>
+      <div class="set-body">
+        <section>
+          <h3>apariencia</h3>
+          <div class="set-row"><span class="lbl">tema</span><div class="pills" id="themePills"></div></div>
+          <div class="set-row"><span class="lbl">modo</span><div class="pills" data-key="modo">
+            <button data-val="ventana">ventana mediana</button><button data-val="completa">pantalla completa</button><button data-val="barra">barra</button></div></div>
+          <div class="set-row" id="edgeRow"><span class="lbl">borde de la barra</span><div class="pills" data-key="borde">
+            <button data-val="arriba">arriba</button><button data-val="abajo">abajo</button><button data-val="izquierda">izquierda</button><button data-val="derecha">derecha</button></div></div>
+          <div class="set-row"><span class="lbl">orden</span><div class="pills" data-key="orden">
+            <button data-val="manual">manual</button><button data-val="uso">más usados primero</button></div></div>
+          <label class="toggle"><input type="checkbox" data-key="mostrarNombres" /><i></i>mostrar nombres</label>
+          <label class="toggle"><input type="checkbox" data-key="animarEstrellas" /><i></i>estrellas animadas</label>
+          <label class="toggle"><input type="checkbox" data-key="animacionDespegue" /><i></i>animación de despegue al abrir</label>
+        </section>
+
+        <section>
+          <h3>comportamiento</h3>
+          <div class="set-row"><span class="lbl">atajo global</span>
+            <div class="row"><input id="hotkey" class="hotkey" readonly placeholder="presiona una combinación" /><button id="hotkeyClear" class="ghost-btn">quitar</button></div></div>
+          <label class="toggle"><input type="checkbox" data-key="cerrarAlLanzar" /><i></i>ocultar al abrir un programa</label>
+          <label class="toggle"><input type="checkbox" data-key="bandeja" /><i></i>al cerrar, seguir en la bandeja del sistema</label>
+          <label class="toggle"><input type="checkbox" id="autostart" /><i></i>iniciar con Windows</label>
+        </section>
+
+        <section>
+          <h3>grupos</h3>
+          <ul id="groupList" class="group-list"></ul>
+          <div class="row"><input id="newGroup" placeholder="nuevo grupo" maxlength="24" /><button id="addGroup" class="ghost-btn">agregar</button></div>
+        </section>
+
+        <section>
+          <h3>datos</h3>
+          <p class="hint">lleva tus programas y ajustes a otro equipo.</p>
+          <div class="row"><button id="btnExport" class="ghost-btn">exportar…</button><button id="btnImport" class="ghost-btn">importar…</button></div>
+        </section>
+
+        <section>
+          <h3>acerca de</h3>
+          <p class="hint">Rocket <span id="ver"></span> · Luis Subiabre</p>
+          <label class="toggle"><input type="checkbox" data-key="buscarActualizaciones" /><i></i>buscar actualizaciones al iniciar</label>
+          <div class="row"><button id="btnCheck" class="ghost-btn">buscar ahora</button><button id="btnRepo" class="ghost-btn">ver en GitHub</button><span id="updStatus" class="hint"></span></div>
+        </section>
+      </div>
+    </div>
+
+    <button id="update" hidden></button>
+    <div id="toast" hidden><span id="toastText"></span><button id="toastAction" hidden></button></div>
+  </div>
+
+  <script src="main.js"></script>
+</body>
+</html>

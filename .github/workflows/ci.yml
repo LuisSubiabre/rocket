@@ -1,0 +1,22 @@
+name: CI
+
+# Comprueba que Rocket compila en Windows en cada cambio.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+      - name: cargo check
+        working-directory: src-tauri
+        run: cargo check --locked
+      - name: Revisar JavaScript
+        run: node --check src/main.js

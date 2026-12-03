@@ -1,0 +1,27 @@
+# Cambios
+
+Todas las versiones de Rocket. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
+y las versiones usan [versionado semántico](https://semver.org/lang/es/):
+
+- **patch** (0.1.**1**): correcciones.
+- **minor** (0.**2**.0): funciones nuevas.
+- **major** (**1**.0.0): cambios grandes.
+
+## [Sin publicar]
+
+## [0.1.0] - 2026-12-03
+
+Primera versión.
+
+### Agregado
+- Lanzador con temática del universo: cielo estrellado animado, estrellas fugaces y 4 temas (nebulosa, abismo, aurora austral y eclipse).
+- Tres modos de ventana: ventana mediana, pantalla completa y barra en cualquier borde de la pantalla.
+- Arrastrar programas, accesos directos, carpetas o archivos a la ventana para agregarlos.
+- Sitios web como íconos, con su favicon.
+- Grupos en pestañas; se puede arrastrar un ícono a una pestaña para moverlo.
+- Reordenar íconos arrastrándolos y opción «más usados primero».
+- Búsqueda escribiendo y navegación con flechas y Enter.
+- Atajo global (por defecto Alt + Espacio), icono en la bandeja del sistema e inicio con Windows.
+- Exportar e importar la configuración para llevarla a otro equipo.
+- Animación de despegue al abrir un programa.
+- Actualizaciones automáticas desde los releases de GitHub.
