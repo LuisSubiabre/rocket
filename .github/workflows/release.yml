@@ -28,11 +28,24 @@ jobs:
 
       - run: npm ci
 
+      # Con una etiqueta usa esa versión; con "Run workflow" usa la de package.json.
+      - name: Versión
+        id: ver
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            TAG="$GITHUB_REF_NAME"
+          else
+            TAG="v$(node -p "require('./package.json').version")"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
       - name: Notas de la versión desde CHANGELOG.md
         id: notes
         shell: bash
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
+          VERSION="${{ steps.ver.outputs.tag }}"
+          VERSION="${VERSION#v}"
           {
             echo "body<<__ROCKET_EOF__"
             node scripts/changelog-notes.mjs "$VERSION"
@@ -45,8 +58,8 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: "Rocket ${{ github.ref_name }}"
+          tagName: ${{ steps.ver.outputs.tag }}
+          releaseName: "Rocket ${{ steps.ver.outputs.tag }}"
           releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: false
           prerelease: false
