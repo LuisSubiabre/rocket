@@ -1,6 +1,6 @@
 [package]
 name = "rocket"
-version = "0.2.0"
+version = "0.3.0"
 description = "Rocket - lanzador minimalista con temática del universo"
 authors = ["Luis Subiabre"]
 license = "MIT"

@@ -9,6 +9,8 @@ y las versiones usan [versionado semántico](https://semver.org/lang/es/):
 
 ## [Sin publicar]
 
+## [0.3.0] - 2026-12-04
+
 ### Agregado
 - Botón **+** junto a «todos» para crear un grupo directamente en las pestañas.
 - Reordenar los grupos arrastrando sus pestañas.
