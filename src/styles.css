@@ -79,6 +79,19 @@ body[data-theme="aurora"] #aurora { opacity: 1; }
 .tab.active { color: #fff; background: color-mix(in srgb, var(--accent) 18%, transparent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
 .tab.drop-target { background: color-mix(in srgb, var(--accent) 35%, transparent); color: #fff; }
 .tab .count { margin-left: 6px; opacity: .5; font-size: 11px; }
+.tab { position: relative; touch-action: none; }
+.tab.dragging { pointer-events: none; z-index: 5; background: rgba(255,255,255,.1); color: #fff; transition: none; }
+.tab.drop-before::before, .tab.drop-after::after {
+  content: ""; position: absolute; top: 4px; bottom: 4px; width: 2px; border-radius: 2px; background: var(--accent);
+}
+.tab.drop-before::before { left: -3px; }
+.tab.drop-after::after { right: -3px; }
+.tab-add { padding: 5px 9px; display: grid; place-items: center; }
+.tab-add svg { width: 13px; height: 13px; }
+.tab-input {
+  width: 130px; padding: 4px 12px; border-radius: 14px; font-size: 12.5px; outline: none;
+  background: rgba(255,255,255,.06); border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent); user-select: text;
+}
 
 /* ---------------------------------------------------------------- cuadrícula */
 #grid {
@@ -141,10 +154,27 @@ body[data-mode="barra"] #header, body[data-mode="barra"] #tabs { display: none; 
 body[data-mode="barra"] { --tile: 56px; --icon: 34px; }
 body[data-mode="barra"] .tile { width: var(--tile); height: var(--tile); }
 body[data-mode="barra"] .tile .name, body[data-mode="barra"] .tile .badge { display: none; }
-body[data-mode="barra"] #main { padding: 10px 84px 10px 14px; }
+body[data-mode="barra"] #main { padding: 10px 84px 10px 14px; flex-direction: row; align-items: center; }
+.bar-group { display: none; }
+body[data-mode="barra"] .bar-group {
+  display: flex; align-items: center; gap: 6px; flex: none; height: 40px; max-width: 112px;
+  padding: 0 10px 0 12px; margin-right: 8px; border-radius: 14px; font-size: 12px;
+  background: rgba(255,255,255,.06); border: 1px solid var(--line); transition: background .15s;
+}
+body[data-mode="barra"] .bar-group:hover { background: rgba(255,255,255,.12); }
+.bar-group .bg-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-group svg { width: 10px; height: 10px; flex: none; opacity: .6; }
+body[data-mode="barra"][data-edge="izquierda"] .bar-group,
+body[data-mode="barra"][data-edge="derecha"] .bar-group { max-width: 60px; height: 34px; margin: 0 0 8px; padding: 0 6px; font-size: 11px; justify-content: center; }
+/* La ventana creció para mostrar un menú: la barra sigue pegada a su borde. */
+body.grown { --thick: 84px; }
+body.grown[data-edge="abajo"] #shell { top: auto; height: var(--thick); }
+body.grown[data-edge="arriba"] #shell { bottom: auto; height: var(--thick); }
+body.grown[data-edge="izquierda"] #shell { right: auto; width: var(--thick); }
+body.grown[data-edge="derecha"] #shell { left: auto; width: var(--thick); }
 body[data-mode="barra"] #grid { flex-wrap: nowrap; justify-content: flex-start; align-content: center; align-items: center; overflow-x: auto; overflow-y: hidden; padding: 0; gap: 4px; }
 body[data-mode="barra"][data-edge="izquierda"] #main,
-body[data-mode="barra"][data-edge="derecha"] #main { padding: 14px 10px 84px; }
+body[data-mode="barra"][data-edge="derecha"] #main { padding: 14px 10px 84px; flex-direction: column; }
 body[data-mode="barra"][data-edge="izquierda"] #grid,
 body[data-mode="barra"][data-edge="derecha"] #grid { flex-direction: column; overflow-x: hidden; overflow-y: auto; }
 body[data-mode="barra"][data-edge="izquierda"] #bartools,
@@ -167,7 +197,7 @@ body[data-mode="barra"] .drop-box svg { width: 22px; height: 22px; }
 
 /* ---------------------------------------------------------------- menú contextual */
 .ctx {
-  position: absolute; z-index: 40; min-width: 190px; padding: 6px;
+  position: fixed; z-index: 40; min-width: 190px; padding: 6px;
   border-radius: 12px; border: 1px solid var(--line);
   background: color-mix(in srgb, var(--bg2) 92%, #fff 3%);
   box-shadow: 0 16px 40px rgba(0,0,0,.5); backdrop-filter: blur(12px);

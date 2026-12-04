@@ -44,6 +44,7 @@ let view = [];            // elementos visibles en orden
 let settingsOpen = false;
 let expanded = false;     // la barra creció para mostrar un formulario
 let raisedTemp = false;   // «siempre detrás» traído al frente un momento
+let grown = 0;            // px que creció la barra para mostrar un menú
 let editingId = null;
 let saveTimer = null;
 
@@ -123,26 +124,208 @@ function computeView() {
 function renderTabs() {
   const nav = $('#tabs');
   nav.innerHTML = '';
-  nav.hidden = cfg.groups.length === 0;
   const mk = (id, label, count) => {
     const b = document.createElement('button');
     b.className = 'tab' + (cfg.activeGroup === id && !query ? ' active' : '');
     b.dataset.group = id;
-    b.innerHTML = `<span></span><span class="count">${count}</span>`;
+    b.innerHTML = `<span class="tl"></span><span class="count">${count}</span>`;
     b.firstChild.textContent = label;
-    b.onclick = () => { cfg.activeGroup = id; query = ''; selIndex = -1; save(); render(); };
-    b.oncontextmenu = (e) => { if (id !== ALL) { e.preventDefault(); groupMenu(id, e.clientX, e.clientY); } };
+    if (id !== ALL) b.title = 'arrastra para reordenar · clic derecho para renombrar o eliminar';
     nav.appendChild(b);
   };
   mk(ALL, 'todos', cfg.items.length);
   for (const g of cfg.groups) mk(g, g, cfg.items.filter(i => i.group === g).length);
+  const add = document.createElement('button');
+  add.className = 'tab tab-add';
+  add.title = 'nuevo grupo';
+  add.innerHTML = '<svg><use href="#i-plus"/></svg>';
+  add.onclick = startAddGroupInline;
+  nav.appendChild(add);
+
+  const chip = $('#barGroup');
+  chip.hidden = !(cfg.modo === 'barra' && !expanded && cfg.groups.length > 0);
+  chip.querySelector('.bg-name').textContent = cfg.activeGroup === ALL ? 'todos' : cfg.activeGroup;
 }
+
+function setGroup(id) {
+  cfg.activeGroup = id;
+  query = '';
+  selIndex = -1;
+  save();
+  applyMode();
+}
+
+// crear un grupo directamente en la barra de pestañas
+function startAddGroupInline() {
+  const add = $('#tabs .tab-add');
+  if (!add) return;
+  const inp = document.createElement('input');
+  inp.className = 'tab-input';
+  inp.placeholder = 'nuevo grupo';
+  inp.maxLength = 24;
+  add.replaceWith(inp);
+  inp.focus();
+  let done = false;
+  const finish = (ok) => {
+    if (done) return;
+    done = true;
+    const v = inp.value.trim();
+    if (ok && v && addGroup(v)) setGroup(v);
+    else render();
+  };
+  inp.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter') finish(true);
+    if (e.key === 'Escape') finish(false);
+  });
+  inp.addEventListener('blur', () => finish(true));
+}
+
+function startRenameInline(g) {
+  const tab = $$('#tabs .tab').find(t => t.dataset.group === g);
+  if (!tab) return;
+  const inp = document.createElement('input');
+  inp.className = 'tab-input';
+  inp.value = g;
+  inp.maxLength = 24;
+  tab.replaceWith(inp);
+  inp.focus();
+  inp.select();
+  let done = false;
+  const finish = (ok) => {
+    if (done) return;
+    done = true;
+    if (ok) renameGroup(g, inp.value.trim()); else render();
+  };
+  inp.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter') finish(true);
+    if (e.key === 'Escape') finish(false);
+  });
+  inp.addEventListener('blur', () => finish(true));
+}
+
+// pestañas: clic para elegir, arrastrar para reordenar
+let tabDrag = null;
+$('#tabs').addEventListener('pointerdown', (e) => {
+  if (e.button !== 0) return;
+  const tab = e.target.closest('.tab');
+  if (!tab || !tab.dataset.group) return;
+  tabDrag = { tab, g: tab.dataset.group, x: e.clientX, active: false, target: null, after: false };
+  tab.setPointerCapture(e.pointerId);
+});
+$('#tabs').addEventListener('pointermove', (e) => {
+  const d = tabDrag;
+  if (!d) return;
+  const dx = e.clientX - d.x;
+  if (!d.active) {
+    if (Math.abs(dx) < 5 || d.g === ALL) return;
+    d.active = true;
+    d.tab.classList.add('dragging');
+  }
+  d.tab.style.transform = `translateX(${dx}px)`;
+  $$('#tabs .drop-before, #tabs .drop-after').forEach(t => t.classList.remove('drop-before', 'drop-after'));
+  d.target = null;
+  const el = document.elementFromPoint(e.clientX, e.clientY);
+  const over = el && el.closest('.tab');
+  if (over && over !== d.tab && over.dataset.group && over.dataset.group !== ALL) {
+    const r = over.getBoundingClientRect();
+    d.after = e.clientX > r.left + r.width / 2;
+    d.target = over.dataset.group;
+    over.classList.add(d.after ? 'drop-after' : 'drop-before');
+  }
+});
+function endTabDrag(cancelled) {
+  const d = tabDrag;
+  tabDrag = null;
+  if (!d) return;
+  if (!d.active) { if (!cancelled) setGroup(d.g); return; }
+  if (!cancelled && d.target) {
+    cfg.groups = cfg.groups.filter(g => g !== d.g);
+    let i = cfg.groups.indexOf(d.target);
+    if (d.after) i += 1;
+    cfg.groups.splice(i, 0, d.g);
+    save();
+  }
+  render();
+}
+$('#tabs').addEventListener('pointerup', () => endTabDrag(false));
+$('#tabs').addEventListener('pointercancel', () => endTabDrag(true));
+$('#tabs').addEventListener('contextmenu', (e) => {
+  const tab = e.target.closest('.tab');
+  if (!tab || !tab.dataset.group || tab.dataset.group === ALL) return;
+  e.preventDefault();
+  groupMenu(tab.dataset.group, e.clientX, e.clientY);
+});
+
+// selector de grupo en modo barra
+const isVerticalBar = () => cfg.modo === 'barra' && (cfg.borde === 'izquierda' || cfg.borde === 'derecha');
+const BAR = 84;
+$('#barGroup').addEventListener('click', async () => {
+  const entries = [{ label: 'todos', checked: cfg.activeGroup === ALL, run: () => setGroup(ALL) }];
+  for (const g of cfg.groups) entries.push({ label: g, checked: cfg.activeGroup === g, run: () => setGroup(g) });
+  entries.push('-', { label: 'nuevo grupo…', run: () => openPrompt() });
+  const h = (entries.length - 1) * 32 + 30;
+  grown = isVerticalBar() ? 230 : Math.min(440, h + 12);
+  await applyMode();
+  await new Promise(r => setTimeout(r, 90));
+  const chip = $('#barGroup').getBoundingClientRect();
+  showMenu(entries, chip.left, chip.top);
+  const m = $('#menu');
+  const W = window.innerWidth, H = window.innerHeight;
+  switch (cfg.borde) {
+    case 'arriba': m.style.left = chip.left + 'px'; m.style.top = BAR + 6 + 'px'; break;
+    case 'izquierda': m.style.left = BAR + 6 + 'px'; m.style.top = Math.min(chip.top, H - m.offsetHeight - 6) + 'px'; break;
+    case 'derecha': m.style.left = W - BAR - 6 - m.offsetWidth + 'px'; m.style.top = Math.min(chip.top, H - m.offsetHeight - 6) + 'px'; break;
+    default: m.style.left = chip.left + 'px'; m.style.top = Math.max(6, H - BAR - 6 - m.offsetHeight) + 'px';
+  }
+});
+let wheelAt = 0;
+function wheelGroups(e) {
+  if (cfg.modo !== 'barra' || !cfg.groups.length) return;
+  const g = $('#grid');
+  const scrollable = g.scrollWidth > g.clientWidth + 2 || g.scrollHeight > g.clientHeight + 2;
+  if (scrollable && !e.target.closest('#barGroup')) return;
+  e.preventDefault();
+  const now = Date.now();
+  if (now - wheelAt < 180) return;
+  wheelAt = now;
+  cycleGroup(e.deltaY > 0 ? 1 : -1);
+}
+$('#barGroup').addEventListener('wheel', wheelGroups, { passive: false });
+$('#grid').addEventListener('wheel', wheelGroups, { passive: false });
+
+// pequeño formulario para crear un grupo (lo usa la barra)
+function openPrompt() {
+  closeMenu();
+  $('#promptInput').value = '';
+  $('#prompt').hidden = false;
+  if (cfg.modo === 'barra' && !expanded) { expanded = true; $('#prompt').dataset.fromBar = '1'; applyMode(); }
+  setTimeout(() => $('#promptInput').focus(), 40);
+}
+function closePrompt() {
+  $('#prompt').hidden = true;
+  if ($('#prompt').dataset.fromBar) {
+    delete $('#prompt').dataset.fromBar;
+    if (!settingsOpen && $('#modal').hidden) { expanded = false; applyMode(); }
+  }
+}
+$('#promptCancel').onclick = closePrompt;
+$('#prompt').addEventListener('mousedown', (e) => { if (e.target.id === 'prompt') closePrompt(); });
+$('#promptForm').onsubmit = (e) => {
+  e.preventDefault();
+  const v = $('#promptInput').value.trim();
+  if (v && addGroup(v)) { cfg.activeGroup = v; save(); }
+  closePrompt();
+  render();
+};
 
 function render() {
   document.body.dataset.theme = cfg.tema;
   document.body.dataset.mode = expanded ? 'ventana' : cfg.modo;
   document.body.dataset.edge = cfg.borde;
   document.body.classList.toggle('no-names', !cfg.mostrarNombres);
+  document.body.classList.toggle('grown', grown > 0 && cfg.modo === 'barra' && !expanded);
 
   renderTabs();
   view = computeView();
@@ -208,6 +391,8 @@ async function applyMode() {
       count,
       level: cfg.nivel,
       pos: Array.isArray(cfg.ventanaPos) ? cfg.ventanaPos : null,
+      lead: cfg.modo === 'barra' && cfg.groups.length ? (isVerticalBar() ? 46 : 124) : 0,
+      grow: cfg.modo === 'barra' && !expanded ? grown : 0,
     });
   } catch (e) { console.warn(e); }
   setTimeout(resizeStars, 60);
@@ -339,7 +524,10 @@ function removeItem(it) {
 }
 
 // ------------------------------------------------------------------ menú contextual
-function closeMenu() { $('#menu').hidden = true; }
+function closeMenu() {
+  $('#menu').hidden = true;
+  if (grown) { grown = 0; applyMode(); }
+}
 
 function showMenu(entries, x, y) {
   const m = $('#menu');
@@ -378,7 +566,7 @@ function itemMenu(it, x, y) {
 
 function groupMenu(g, x, y) {
   showMenu([
-    { label: 'renombrar…', run: () => openSettings('groups') },
+    { label: 'renombrar', run: () => startRenameInline(g) },
     { label: 'eliminar grupo', danger: true, run: () => deleteGroup(g) },
   ], x, y);
 }
@@ -515,13 +703,14 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     e.preventDefault();
     if (!$('#menu').hidden) return closeMenu();
+    if (!$('#prompt').hidden) return closePrompt();
     if (!$('#modal').hidden) return closeModal();
     if (settingsOpen) return closeSettings();
     if (query) return setQuery('');
     if (cfg.modo !== 'barra') invoke('hide_main');
     return;
   }
-  if (!$('#modal').hidden || inField) return;
+  if (!$('#modal').hidden || !$('#prompt').hidden || inField) return;
   if (e.ctrlKey && e.key === ',') { e.preventDefault(); return settingsOpen ? closeSettings() : openSettings(); }
   if (settingsOpen) return;
   if (e.ctrlKey && (e.key === 'n' || e.key === 'N')) { e.preventDefault(); return openModal(null); }
@@ -668,10 +857,11 @@ function renderGroupList() {
 
 function addGroup(name) {
   name = name.trim();
-  if (!name) return;
-  if (cfg.groups.some(g => g.toLowerCase() === name.toLowerCase())) return toast('ese grupo ya existe');
+  if (!name) return false;
+  if (cfg.groups.some(g => g.toLowerCase() === name.toLowerCase())) { toast('ese grupo ya existe'); return false; }
   cfg.groups.push(name);
   save(); renderGroupList(); render();
+  return true;
 }
 function renameGroup(oldName, newName) {
   if (!newName || newName === oldName) return renderGroupList();

@@ -92,10 +92,11 @@ fn monitor_rects(window: &WebviewWindow) -> Result<(Rect, Rect), String> {
     Ok((r, r))
 }
 
-fn bar_rect(work: Rect, edge: &str, count: u32, px: &dyn Fn(f64) -> i32) -> Rect {
+/// `lead`: espacio extra (px lógicos) para el selector de grupo al inicio de la barra.
+fn bar_rect(work: Rect, edge: &str, count: u32, lead: f64, px: &dyn Fn(f64) -> i32) -> Rect {
     let thick = px(84.0);
     let gap = px(10.0);
-    let len = px(count.max(1) as f64 * 62.0 + 132.0);
+    let len = px(count.max(1) as f64 * 62.0 + 132.0 + lead);
     match edge {
         "arriba" => {
             let l = len.min(work.w - px(40.0));
@@ -150,6 +151,7 @@ fn set_level(window: WebviewWindow, level: String, mode: String) -> Result<(), S
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 fn set_mode(
     window: WebviewWindow,
     mode: String,
@@ -157,7 +159,11 @@ fn set_mode(
     count: u32,
     level: Option<String>,
     pos: Option<(i32, i32)>,
+    lead: Option<f64>,
+    grow: Option<f64>,
 ) -> Result<(), String> {
+    let lead = lead.unwrap_or(0.0).max(0.0);
+    let grow = grow.unwrap_or(0.0).max(0.0);
     let scale = window.scale_factor().map_err(err)?;
     let (work, full) = monitor_rects(&window)?;
     let px = |v: f64| (v * scale).round() as i32;
@@ -165,10 +171,28 @@ fn set_mode(
 
     let (r, auto_top) = match mode.as_str() {
         "completa" => (full, true),
-        "barra" => (bar_rect(work, &edge, count, &px), true),
+        // `grow`: la ventana crece hacia el interior de la pantalla (para mostrar un menú)
+        // sin que la barra cambie de lugar; esa zona extra es transparente.
+        "barra" => {
+            let mut r = bar_rect(work, &edge, count, lead, &px);
+            let g = px(grow);
+            match edge.as_str() {
+                "arriba" => r.h += g,
+                "izquierda" => r.w += g,
+                "derecha" => {
+                    r.x -= g;
+                    r.w += g;
+                }
+                _ => {
+                    r.y -= g;
+                    r.h += g;
+                }
+            }
+            (r, true)
+        }
         // La barra crece desde su borde para mostrar la configuración sin moverse de lugar.
         "barra-expandida" => {
-            let bar = bar_rect(work, &edge, count, &px);
+            let bar = bar_rect(work, &edge, count, lead, &px);
             let w = px(840.0).min(work.w - px(20.0));
             let h = px(560.0).min(work.h - px(20.0));
             let (cx, cy) = (bar.x + bar.w / 2, bar.y + bar.h / 2);

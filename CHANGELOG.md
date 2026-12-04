@@ -9,6 +9,12 @@ y las versiones usan [versionado semántico](https://semver.org/lang/es/):
 
 ## [Sin publicar]
 
+### Agregado
+- Botón **+** junto a «todos» para crear un grupo directamente en las pestañas.
+- Reordenar los grupos arrastrando sus pestañas.
+- Renombrar un grupo desde su pestaña (clic derecho → renombrar).
+- Modo barra: selector de grupo al inicio de la barra. Un clic despliega la lista (incluye «nuevo grupo…») y la rueda del mouse cambia de grupo.
+
 ## [0.2.0] - 2026-12-04
 
 ### Agregado

@@ -13,6 +13,7 @@
     <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.5" fill="none"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6" stroke="currentColor" stroke-width="1.5" fill="none"/><path d="M16 16l4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.4" fill="none"/><path d="M3.5 12h17M12 3.5c2.6 2.6 2.6 14.4 0 17M12 3.5c-2.6 2.6-2.6 14.4 0 17" stroke="currentColor" stroke-width="1.4" fill="none"/></symbol>
   </svg>
 
@@ -34,6 +35,7 @@
         </div>
       </header>
       <nav id="tabs"></nav>
+      <button id="barGroup" class="bar-group" title="cambiar de grupo (clic o rueda del mouse)" hidden><span class="bg-name"></span><svg><use href="#i-chev"/></svg></button>
       <section id="grid"></section>
       <div id="empty" hidden>
         <svg class="empty-rocket"><use href="#i-rocket"/></svg>
@@ -51,8 +53,6 @@
 
     <div id="drop" hidden><div class="drop-box"><svg><use href="#i-rocket"/></svg><span>suelta para agregar a rocket</span></div></div>
 
-    <div id="menu" class="ctx" hidden></div>
-
     <div id="modal" class="overlay" hidden>
       <form id="itemForm" class="card" autocomplete="off">
         <h2 id="modalTitle">agregar</h2>
@@ -64,6 +64,17 @@
         <div class="card-actions">
           <button type="button" id="fCancel" class="ghost-btn">cancelar</button>
           <button type="submit" class="primary-btn">guardar</button>
+        </div>
+      </form>
+    </div>
+
+    <div id="prompt" class="overlay" hidden>
+      <form id="promptForm" class="card" autocomplete="off">
+        <h2>nuevo grupo</h2>
+        <label class="field"><span>nombre</span><input id="promptInput" maxlength="24" required placeholder="por ejemplo: trabajo" /></label>
+        <div class="card-actions">
+          <button type="button" id="promptCancel" class="ghost-btn">cancelar</button>
+          <button type="submit" class="primary-btn">crear</button>
         </div>
       </form>
     </div>
@@ -103,6 +114,7 @@
 
         <section>
           <h3>grupos</h3>
+          <p class="hint">también puedes crearlos con el + junto a «todos» y reordenarlos arrastrando las pestañas.</p>
           <ul id="groupList" class="group-list"></ul>
           <div class="row"><input id="newGroup" placeholder="nuevo grupo" maxlength="24" /><button id="addGroup" class="ghost-btn">agregar</button></div>
         </section>
@@ -126,6 +138,8 @@
     <button id="update" hidden></button>
     <div id="toast" hidden><span id="toastText"></span><button id="toastAction" hidden></button></div>
   </div>
+
+  <div id="menu" class="ctx" hidden></div>
 
   <script src="main.js"></script>
 </body>
