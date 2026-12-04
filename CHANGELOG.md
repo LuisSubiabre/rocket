@@ -9,6 +9,8 @@ y las versiones usan [versionado semántico](https://semver.org/lang/es/):
 
 ## [Sin publicar]
 
+## [0.4.0] - 2026-12-04
+
 ### Agregado
 - La ventana mediana se puede redimensionar arrastrando sus bordes o esquinas, y Rocket recuerda el tamaño.
 - Opción «restablecer tamaño y posición» en el clic derecho sobre el fondo.
