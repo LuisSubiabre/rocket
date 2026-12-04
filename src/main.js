@@ -31,6 +31,8 @@ const DEFAULTS = {
   cerrarAlLanzar: true,
   bandeja: true,
   atajo: 'Alt+Space',
+  nivel: 'auto',
+  ventanaPos: null,
   buscarActualizaciones: true,
 };
 
@@ -40,6 +42,8 @@ let query = '';
 let selIndex = -1;
 let view = [];            // elementos visibles en orden
 let settingsOpen = false;
+let expanded = false;     // la barra creció para mostrar un formulario
+let raisedTemp = false;   // «siempre detrás» traído al frente un momento
 let editingId = null;
 let saveTimer = null;
 
@@ -136,7 +140,7 @@ function renderTabs() {
 
 function render() {
   document.body.dataset.theme = cfg.tema;
-  document.body.dataset.mode = cfg.modo;
+  document.body.dataset.mode = expanded ? 'ventana' : cfg.modo;
   document.body.dataset.edge = cfg.borde;
   document.body.classList.toggle('no-names', !cfg.mostrarNombres);
 
@@ -198,7 +202,13 @@ async function applyMode() {
   render();
   const count = cfg.activeGroup === ALL ? cfg.items.length : cfg.items.filter(i => i.group === cfg.activeGroup).length;
   try {
-    await invoke('set_mode', { mode: settingsOpen ? 'ajustes' : cfg.modo, edge: cfg.borde, count });
+    await invoke('set_mode', {
+      mode: expanded ? 'barra-expandida' : cfg.modo,
+      edge: cfg.borde,
+      count,
+      level: cfg.nivel,
+      pos: Array.isArray(cfg.ventanaPos) ? cfg.ventanaPos : null,
+    });
   } catch (e) { console.warn(e); }
   setTimeout(resizeStars, 60);
 }
@@ -274,14 +284,17 @@ function openModal(it) {
   $('#fTarget').value = it ? it.target : '';
   fillGroupSelect($('#fGroup'), it ? it.group : (cfg.activeGroup === ALL ? '' : cfg.activeGroup));
   $('#modal').hidden = false;
-  if (cfg.modo === 'barra' && !settingsOpen) { settingsOpen = true; $('#modal').dataset.fromBar = '1'; applyMode(); }
+  if (cfg.modo === 'barra' && !expanded) { expanded = true; $('#modal').dataset.fromBar = '1'; applyMode(); }
   setTimeout(() => (it ? $('#fName') : $('#fTarget')).focus(), 30);
 }
 
 function closeModal() {
   $('#modal').hidden = true;
   editingId = null;
-  if ($('#modal').dataset.fromBar) { delete $('#modal').dataset.fromBar; settingsOpen = false; applyMode(); }
+  if ($('#modal').dataset.fromBar) {
+    delete $('#modal').dataset.fromBar;
+    if (!settingsOpen) { expanded = false; applyMode(); }
+  }
 }
 
 $('#fTarget').addEventListener('input', () => {
@@ -548,15 +561,14 @@ function openSettings(focus) {
   settingsOpen = true;
   syncSettings();
   $('#settings').hidden = false;
-  $('#main').hidden = true;
-  applyMode();
+  if (cfg.modo === 'barra' && !expanded) { expanded = true; applyMode(); }
   if (focus === 'groups') setTimeout(() => $('#newGroup').scrollIntoView({ block: 'center' }), 50);
 }
 
 function closeSettings() {
   settingsOpen = false;
   $('#settings').hidden = true;
-  $('#main').hidden = false;
+  expanded = false;
   save();
   applyMode();
 }
@@ -576,6 +588,12 @@ function syncSettings() {
     p.querySelectorAll('button').forEach(b => b.classList.toggle('on', cfg[p.dataset.key] === b.dataset.val));
   });
   $('[data-key="borde"]').classList.toggle('disabled', cfg.modo !== 'barra');
+  $('#nivelHint').textContent = {
+    auto: 'la barra y la pantalla completa quedan al frente; la ventana mediana, normal',
+    frente: 'rocket queda encima de todas las aplicaciones',
+    normal: 'rocket se comporta como cualquier ventana',
+    detras: 'rocket queda detrás de todo, como parte del escritorio; el atajo lo trae al frente un momento',
+  }[cfg.nivel] || '';
   $$('.toggle input[data-key]').forEach(i => { i.checked = !!cfg[i.dataset.key]; });
   $('#hotkey').value = prettyAccel(cfg.atajo);
   $('#ver').textContent = 'v' + info.version;
@@ -588,6 +606,7 @@ $('#settings').addEventListener('click', (e) => {
   if (!b) return;
   const key = b.parentElement.dataset.key;
   cfg[key] = b.dataset.val;
+  if (key === 'nivel') invoke('set_level', { level: cfg.nivel, mode: cfg.modo }).catch(() => {});
   syncSettings();
   render();
   save();
@@ -607,8 +626,11 @@ $('#autostart').addEventListener('change', async (e) => {
 });
 
 $('#setDone').onclick = closeSettings;
-$('#setDrag').addEventListener('mousedown', (e) => { if (!e.target.closest('button')) invoke('start_drag').catch(() => {}); });
-$('#dragzone').addEventListener('mousedown', (e) => { if (e.button === 0 && cfg.modo === 'ventana') invoke('start_drag').catch(() => {}); });
+$('#settings').addEventListener('mousedown', (e) => { if (e.target.id === 'settings') closeSettings(); });
+$('#modal').addEventListener('mousedown', (e) => { if (e.target.id === 'modal') closeModal(); });
+const canDrag = () => cfg.modo === 'ventana' && !expanded;
+$('#setDrag').addEventListener('mousedown', (e) => { if (e.button === 0 && canDrag() && !e.target.closest('button')) invoke('start_drag').catch(() => {}); });
+$('#dragzone').addEventListener('mousedown', (e) => { if (e.button === 0 && canDrag()) invoke('start_drag').catch(() => {}); });
 
 // grupos
 function renderGroupList() {
@@ -851,6 +873,8 @@ function mergeConfig(data) {
   c.groups = (c.groups || []).filter(g => typeof g === 'string');
   if (c.activeGroup !== ALL && !c.groups.includes(c.activeGroup)) c.activeGroup = ALL;
   if (!THEMES.some(t => t.id === c.tema)) c.tema = DEFAULTS.tema;
+  if (!['auto', 'frente', 'normal', 'detras'].includes(c.nivel)) c.nivel = 'auto';
+  if (!(Array.isArray(c.ventanaPos) && c.ventanaPos.length === 2 && c.ventanaPos.every(Number.isFinite))) c.ventanaPos = null;
   return c;
 }
 
@@ -873,10 +897,28 @@ async function init() {
   await applyMode();
   await applySystemSettings();
 
-  await listen('rocket-show', () => {
+  await listen('rocket-show', async () => {
     closeMenu();
     if (!settingsOpen && $('#modal').hidden) { query = ''; selIndex = -1; }
-    applyMode();
+    await applyMode();
+    if (cfg.nivel === 'detras') {
+      raisedTemp = true;
+      invoke('set_level', { level: 'frente', mode: cfg.modo }).catch(() => {});
+    }
+  });
+  await listen('tauri://blur', () => {
+    if (!raisedTemp) return;
+    raisedTemp = false;
+    invoke('set_level', { level: cfg.nivel, mode: cfg.modo }).catch(() => {});
+  });
+  // Recordar dónde dejaste la ventana mediana.
+  await listen('tauri://move', (ev) => {
+    const p = ev.payload;
+    if (cfg.modo !== 'ventana' || expanded || !p) return;
+    const pos = [Math.round(p.x), Math.round(p.y)];
+    if (cfg.ventanaPos && cfg.ventanaPos[0] === pos[0] && cfg.ventanaPos[1] === pos[1]) return;
+    cfg.ventanaPos = pos;
+    save();
   });
   await listen('rocket-settings', () => openSettings());
   await listen('tauri://drag-enter', () => { $('#drop').hidden = false; });

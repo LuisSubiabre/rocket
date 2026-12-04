@@ -9,6 +9,14 @@ y las versiones usan [versionado semántico](https://semver.org/lang/es/):
 
 ## [Sin publicar]
 
+### Agregado
+- Opción «la ventana queda»: automático, siempre al frente, normal o siempre detrás (como parte del escritorio). En «siempre detrás», el atajo trae Rocket al frente hasta que haces clic en otra ventana.
+- Rocket recuerda dónde dejaste la ventana mediana y vuelve a abrirse ahí.
+
+### Cambiado
+- La configuración se abre como una ventana modal sobre tus íconos, sin mover ni agrandar Rocket. En modo barra, la barra crece desde su borde en vez de saltar al centro de la pantalla.
+- Hacer clic fuera de la configuración o del formulario de agregar los cierra.
+
 ## [0.1.0] - 2026-12-03
 
 Primera versión.

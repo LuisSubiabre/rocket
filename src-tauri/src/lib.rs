@@ -92,51 +92,117 @@ fn monitor_rects(window: &WebviewWindow) -> Result<(Rect, Rect), String> {
     Ok((r, r))
 }
 
+fn bar_rect(work: Rect, edge: &str, count: u32, px: &dyn Fn(f64) -> i32) -> Rect {
+    let thick = px(84.0);
+    let gap = px(10.0);
+    let len = px(count.max(1) as f64 * 62.0 + 132.0);
+    match edge {
+        "arriba" => {
+            let l = len.min(work.w - px(40.0));
+            Rect { x: work.x + (work.w - l) / 2, y: work.y + gap, w: l, h: thick }
+        }
+        "izquierda" => {
+            let l = len.min(work.h - px(40.0));
+            Rect { x: work.x + gap, y: work.y + (work.h - l) / 2, w: thick, h: l }
+        }
+        "derecha" => {
+            let l = len.min(work.h - px(40.0));
+            Rect { x: work.x + work.w - thick - gap, y: work.y + (work.h - l) / 2, w: thick, h: l }
+        }
+        _ => {
+            let l = len.min(work.w - px(40.0));
+            Rect { x: work.x + (work.w - l) / 2, y: work.y + work.h - thick - gap, w: l, h: thick }
+        }
+    }
+}
+
+fn on_some_monitor(window: &WebviewWindow, x: i32, y: i32) -> bool {
+    window
+        .available_monitors()
+        .map(|ms| {
+            ms.iter().any(|m| {
+                let (p, s) = (m.position(), m.size());
+                x >= p.x && y >= p.y && x < p.x + s.width as i32 && y < p.y + s.height as i32
+            })
+        })
+        .unwrap_or(false)
+}
+
+/// Nivel de la ventana: "frente", "normal", "detras" o "auto" (al frente solo en barra y pantalla completa).
+fn apply_level(window: &WebviewWindow, level: &str, auto_top: bool) -> Result<(), String> {
+    let (top, bottom) = match level {
+        "frente" => (true, false),
+        "detras" => (false, true),
+        "normal" => (false, false),
+        _ => (auto_top, false),
+    };
+    window.set_always_on_bottom(false).map_err(err)?;
+    window.set_always_on_top(top).map_err(err)?;
+    if bottom {
+        window.set_always_on_bottom(true).map_err(err)?;
+    }
+    Ok(())
+}
+
 #[tauri::command]
-fn set_mode(window: WebviewWindow, mode: String, edge: String, count: u32) -> Result<(), String> {
+fn set_level(window: WebviewWindow, level: String, mode: String) -> Result<(), String> {
+    apply_level(&window, &level, mode == "barra" || mode == "completa")
+}
+
+#[tauri::command]
+fn set_mode(
+    window: WebviewWindow,
+    mode: String,
+    edge: String,
+    count: u32,
+    level: Option<String>,
+    pos: Option<(i32, i32)>,
+) -> Result<(), String> {
     let scale = window.scale_factor().map_err(err)?;
     let (work, full) = monitor_rects(&window)?;
     let px = |v: f64| (v * scale).round() as i32;
+    let clamp = |v: i32, lo: i32, hi: i32| v.max(lo).min(hi.max(lo));
 
-    let (x, y, w, h, on_top) = match mode.as_str() {
-        "completa" => (full.x, full.y, full.w, full.h, true),
-        "barra" => {
-            let thick = px(84.0);
-            let gap = px(10.0);
-            let len = px(count.max(1) as f64 * 62.0 + 132.0);
-            match edge.as_str() {
-                "arriba" => {
-                    let l = len.min(work.w - px(40.0));
-                    (work.x + (work.w - l) / 2, work.y + gap, l, thick, true)
-                }
-                "izquierda" => {
-                    let l = len.min(work.h - px(40.0));
-                    (work.x + gap, work.y + (work.h - l) / 2, thick, l, true)
-                }
-                "derecha" => {
-                    let l = len.min(work.h - px(40.0));
-                    (work.x + work.w - thick - gap, work.y + (work.h - l) / 2, thick, l, true)
-                }
-                _ => {
-                    let l = len.min(work.w - px(40.0));
-                    (work.x + (work.w - l) / 2, work.y + work.h - thick - gap, l, thick, true)
-                }
-            }
-        }
-        "ajustes" => {
-            let (w, h) = (px(860.0).min(work.w), px(620.0).min(work.h));
-            (work.x + (work.w - w) / 2, work.y + (work.h - h) / 2, w, h, false)
+    let (r, auto_top) = match mode.as_str() {
+        "completa" => (full, true),
+        "barra" => (bar_rect(work, &edge, count, &px), true),
+        // La barra crece desde su borde para mostrar la configuración sin moverse de lugar.
+        "barra-expandida" => {
+            let bar = bar_rect(work, &edge, count, &px);
+            let w = px(840.0).min(work.w - px(20.0));
+            let h = px(560.0).min(work.h - px(20.0));
+            let (cx, cy) = (bar.x + bar.w / 2, bar.y + bar.h / 2);
+            let (x, y) = match edge.as_str() {
+                "arriba" => (cx - w / 2, bar.y),
+                "izquierda" => (bar.x, cy - h / 2),
+                "derecha" => (bar.x + bar.w - w, cy - h / 2),
+                _ => (cx - w / 2, bar.y + bar.h - h),
+            };
+            let r = Rect {
+                x: clamp(x, work.x, work.x + work.w - w),
+                y: clamp(y, work.y, work.y + work.h - h),
+                w,
+                h,
+            };
+            (r, true)
         }
         _ => {
             let (w, h) = (px(840.0).min(work.w), px(540.0).min(work.h));
-            (work.x + (work.w - w) / 2, work.y + (work.h - h) / 2, w, h, false)
+            let mut r = Rect { x: work.x + (work.w - w) / 2, y: work.y + (work.h - h) / 2, w, h };
+            if let Some((x, y)) = pos {
+                if on_some_monitor(&window, x + w / 2, y + px(20.0)) {
+                    r.x = x;
+                    r.y = y;
+                }
+            }
+            (r, false)
         }
     };
 
-    window.set_always_on_top(on_top).map_err(err)?;
-    window.set_skip_taskbar(mode == "barra").map_err(err)?;
-    window.set_size(PhysicalSize::new(w.max(1) as u32, h.max(1) as u32)).map_err(err)?;
-    window.set_position(PhysicalPosition::new(x, y)).map_err(err)?;
+    apply_level(&window, level.as_deref().unwrap_or("auto"), auto_top)?;
+    window.set_skip_taskbar(mode.starts_with("barra")).map_err(err)?;
+    window.set_size(PhysicalSize::new(r.w.max(1) as u32, r.h.max(1) as u32)).map_err(err)?;
+    window.set_position(PhysicalPosition::new(r.x, r.y)).map_err(err)?;
     Ok(())
 }
 
@@ -412,6 +478,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             set_mode,
+            set_level,
             show_main,
             hide_main,
             start_drag,

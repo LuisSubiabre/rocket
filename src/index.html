@@ -68,7 +68,8 @@
       </form>
     </div>
 
-    <div id="settings" hidden>
+    <div id="settings" class="overlay" hidden>
+     <div class="set-card">
       <header class="set-head" id="setDrag">
         <h2>configuración</h2>
         <button id="setDone" class="primary-btn">listo</button>
@@ -92,6 +93,9 @@
           <h3>comportamiento</h3>
           <div class="set-row"><span class="lbl">atajo global</span>
             <div class="row"><input id="hotkey" class="hotkey" readonly placeholder="presiona una combinación" /><button id="hotkeyClear" class="ghost-btn">quitar</button></div></div>
+          <div class="set-row"><span class="lbl">la ventana queda</span><div class="pills" data-key="nivel">
+            <button data-val="auto">automático</button><button data-val="frente">siempre al frente</button><button data-val="normal">normal</button><button data-val="detras">siempre detrás</button></div>
+            <p class="hint nivel-hint" id="nivelHint"></p></div>
           <label class="toggle"><input type="checkbox" data-key="cerrarAlLanzar" /><i></i>ocultar al abrir un programa</label>
           <label class="toggle"><input type="checkbox" data-key="bandeja" /><i></i>al cerrar, seguir en la bandeja del sistema</label>
           <label class="toggle"><input type="checkbox" id="autostart" /><i></i>iniciar con Windows</label>
@@ -116,6 +120,7 @@
           <div class="row"><button id="btnCheck" class="ghost-btn">buscar ahora</button><button id="btnRepo" class="ghost-btn">ver en GitHub</button><span id="updStatus" class="hint"></span></div>
         </section>
       </div>
+     </div>
     </div>
 
     <button id="update" hidden></button>
