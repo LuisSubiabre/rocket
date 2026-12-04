@@ -33,6 +33,7 @@ const DEFAULTS = {
   atajo: 'Alt+Space',
   nivel: 'auto',
   ventanaPos: null,
+  ventanaSize: null,
   buscarActualizaciones: true,
 };
 
@@ -45,6 +46,7 @@ let settingsOpen = false;
 let expanded = false;     // la barra creció para mostrar un formulario
 let raisedTemp = false;   // «siempre detrás» traído al frente un momento
 let grown = 0;            // px que creció la barra para mostrar un menú
+let applyingUntil = 0;    // ignorar movimientos/tamaños que provoca la propia app
 let editingId = null;
 let saveTimer = null;
 
@@ -326,6 +328,7 @@ function render() {
   document.body.dataset.edge = cfg.borde;
   document.body.classList.toggle('no-names', !cfg.mostrarNombres);
   document.body.classList.toggle('grown', grown > 0 && cfg.modo === 'barra' && !expanded);
+  document.body.classList.toggle('resizable', cfg.modo === 'ventana' && !expanded);
 
   renderTabs();
   view = computeView();
@@ -384,6 +387,7 @@ function setQuery(q) {
 async function applyMode() {
   render();
   const count = cfg.activeGroup === ALL ? cfg.items.length : cfg.items.filter(i => i.group === cfg.activeGroup).length;
+  applyingUntil = Date.now() + 500;
   try {
     await invoke('set_mode', {
       mode: expanded ? 'barra-expandida' : cfg.modo,
@@ -393,6 +397,7 @@ async function applyMode() {
       pos: Array.isArray(cfg.ventanaPos) ? cfg.ventanaPos : null,
       lead: cfg.modo === 'barra' && cfg.groups.length ? (isVerticalBar() ? 46 : 124) : 0,
       grow: cfg.modo === 'barra' && !expanded ? grown : 0,
+      size: Array.isArray(cfg.ventanaSize) ? cfg.ventanaSize : null,
     });
   } catch (e) { console.warn(e); }
   setTimeout(resizeStars, 60);
@@ -578,10 +583,14 @@ $('#grid').addEventListener('contextmenu', (e) => {
     const it = cfg.items.find(i => i.id === t.dataset.id);
     if (it) itemMenu(it, e.clientX, e.clientY);
   } else {
-    showMenu([
+    const entries = [
       { label: 'agregar…', run: () => openModal(null) },
       { label: 'configuración', run: () => openSettings() },
-    ], e.clientX, e.clientY);
+    ];
+    if (cfg.modo === 'ventana' && (cfg.ventanaSize || cfg.ventanaPos)) {
+      entries.push('-', { label: 'restablecer tamaño y posición', run: () => { cfg.ventanaSize = null; cfg.ventanaPos = null; save(); applyMode(); } });
+    }
+    showMenu(entries, e.clientX, e.clientY);
   }
 });
 document.addEventListener('contextmenu', (e) => { if (!e.target.closest('input')) e.preventDefault(); });
@@ -973,6 +982,13 @@ $('#update').onclick = async () => {
   catch (e) { btn.disabled = false; btn.textContent = 'reintentar actualización'; toast('no se pudo actualizar: ' + e); }
 };
 
+// ------------------------------------------------------------------ redimensionar (ventana mediana)
+$$('.rz').forEach(el => el.addEventListener('mousedown', (e) => {
+  if (e.button !== 0) return;
+  e.preventDefault();
+  invoke('start_resize', { dir: el.dataset.dir }).catch(() => {});
+}));
+
 // ------------------------------------------------------------------ botones
 $('#btnAdd').onclick = () => openModal(null);
 $('#emptyAdd').onclick = () => openModal(null);
@@ -1053,7 +1069,8 @@ function loop(t) {
   }
   rafId = requestAnimationFrame(loop);
 }
-window.addEventListener('resize', resizeStars);
+let starsTimer;
+window.addEventListener('resize', () => { clearTimeout(starsTimer); starsTimer = setTimeout(resizeStars, 120); });
 
 // ------------------------------------------------------------------ inicio
 function mergeConfig(data) {
@@ -1065,6 +1082,7 @@ function mergeConfig(data) {
   if (!THEMES.some(t => t.id === c.tema)) c.tema = DEFAULTS.tema;
   if (!['auto', 'frente', 'normal', 'detras'].includes(c.nivel)) c.nivel = 'auto';
   if (!(Array.isArray(c.ventanaPos) && c.ventanaPos.length === 2 && c.ventanaPos.every(Number.isFinite))) c.ventanaPos = null;
+  if (!(Array.isArray(c.ventanaSize) && c.ventanaSize.length === 2 && c.ventanaSize.every(v => Number.isFinite(v) && v > 0))) c.ventanaSize = null;
   return c;
 }
 
@@ -1104,10 +1122,17 @@ async function init() {
   // Recordar dónde dejaste la ventana mediana.
   await listen('tauri://move', (ev) => {
     const p = ev.payload;
-    if (cfg.modo !== 'ventana' || expanded || !p) return;
+    if (cfg.modo !== 'ventana' || expanded || !p || Date.now() < applyingUntil) return;
     const pos = [Math.round(p.x), Math.round(p.y)];
     if (cfg.ventanaPos && cfg.ventanaPos[0] === pos[0] && cfg.ventanaPos[1] === pos[1]) return;
     cfg.ventanaPos = pos;
+    save();
+  });
+  // Recordar el tamaño que le diste a la ventana mediana.
+  await listen('tauri://resize', (ev) => {
+    const p = ev.payload;
+    if (cfg.modo !== 'ventana' || expanded || !p || !p.width || Date.now() < applyingUntil) return;
+    cfg.ventanaSize = [Math.round(p.width), Math.round(p.height)];
     save();
   });
   await listen('rocket-settings', () => openSettings());

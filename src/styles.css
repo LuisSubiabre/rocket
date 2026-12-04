@@ -95,7 +95,7 @@ body[data-theme="aurora"] #aurora { opacity: 1; }
 
 /* ---------------------------------------------------------------- cuadrícula */
 #grid {
-  flex: 1; display: flex; flex-wrap: wrap; align-content: center; justify-content: center;
+  flex: 1; display: flex; flex-wrap: wrap; align-content: safe center; justify-content: safe center;
   gap: 6px; padding: 10px 0; overflow-y: auto; scrollbar-width: none; outline: none;
 }
 #grid::-webkit-scrollbar { display: none; }
@@ -308,6 +308,17 @@ body[data-mode="barra"] #toast { bottom: auto; top: 50%; transform: translate(-5
   border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
 }
 body[data-mode="barra"] #update { display: none; }
+
+/* ---------------------------------------------------------------- redimensionar */
+.rz { position: fixed; z-index: 70; display: none; }
+body.resizable .rz { display: block; }
+.rz.n, .rz.s { left: 14px; right: 14px; height: 6px; cursor: ns-resize; }
+.rz.n { top: 0; } .rz.s { bottom: 0; }
+.rz.e, .rz.w { top: 14px; bottom: 14px; width: 6px; cursor: ew-resize; }
+.rz.e { right: 0; } .rz.w { left: 0; }
+.rz.ne, .rz.nw, .rz.se, .rz.sw { width: 14px; height: 14px; }
+.rz.ne { top: 0; right: 0; cursor: nesw-resize; } .rz.sw { bottom: 0; left: 0; cursor: nesw-resize; }
+.rz.nw { top: 0; left: 0; cursor: nwse-resize; } .rz.se { bottom: 0; right: 0; cursor: nwse-resize; }
 
 /* ---------------------------------------------------------------- despegue */
 .liftoff { position: fixed; z-index: 60; width: 30px; height: 30px; color: #fff; pointer-events: none; filter: drop-shadow(0 0 10px var(--accent)); }

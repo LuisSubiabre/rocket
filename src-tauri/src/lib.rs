@@ -8,8 +8,10 @@ use base64::Engine;
 use serde::Serialize;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri_runtime::ResizeDirection;
 use tauri::{
-    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, WebviewWindow, WindowEvent,
+    AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, PhysicalSize, Size, State, WebviewWindow,
+    WindowEvent,
 };
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt as AutostartExt};
 use tauri_plugin_dialog::DialogExt;
@@ -22,6 +24,9 @@ mod native;
 mod png_util;
 
 const MAIN: &str = "main";
+/// Tamaño mínimo de la ventana mediana (px lógicos).
+const MIN_W: f64 = 460.0;
+const MIN_H: f64 = 320.0;
 
 struct AppState {
     keep_in_tray: AtomicBool,
@@ -161,6 +166,7 @@ fn set_mode(
     pos: Option<(i32, i32)>,
     lead: Option<f64>,
     grow: Option<f64>,
+    size: Option<(i32, i32)>,
 ) -> Result<(), String> {
     let lead = lead.unwrap_or(0.0).max(0.0);
     let grow = grow.unwrap_or(0.0).max(0.0);
@@ -211,7 +217,12 @@ fn set_mode(
             (r, true)
         }
         _ => {
-            let (w, h) = (px(840.0).min(work.w), px(540.0).min(work.h));
+            let (mut w, mut h) = (px(840.0), px(540.0));
+            if let Some((sw, sh)) = size {
+                w = sw.max(px(MIN_W));
+                h = sh.max(px(MIN_H));
+            }
+            let (w, h) = (w.min(work.w), h.min(work.h));
             let mut r = Rect { x: work.x + (work.w - w) / 2, y: work.y + (work.h - h) / 2, w, h };
             if let Some((x, y)) = pos {
                 if on_some_monitor(&window, x + w / 2, y + px(20.0)) {
@@ -223,11 +234,34 @@ fn set_mode(
         }
     };
 
+    let resizable = mode == "ventana";
     apply_level(&window, level.as_deref().unwrap_or("auto"), auto_top)?;
     window.set_skip_taskbar(mode.starts_with("barra")).map_err(err)?;
+    window.set_min_size(None::<Size>).map_err(err)?;
+    window.set_resizable(resizable).map_err(err)?;
     window.set_size(PhysicalSize::new(r.w.max(1) as u32, r.h.max(1) as u32)).map_err(err)?;
     window.set_position(PhysicalPosition::new(r.x, r.y)).map_err(err)?;
+    if resizable {
+        window.set_min_size(Some(LogicalSize::new(MIN_W, MIN_H))).map_err(err)?;
+    }
     Ok(())
+}
+
+/// Redimensionar la ventana mediana desde un borde (la ventana no tiene marco propio).
+#[tauri::command]
+fn start_resize(window: tauri::Window, dir: String) -> Result<(), String> {
+    let d = match dir.as_str() {
+        "n" => ResizeDirection::North,
+        "s" => ResizeDirection::South,
+        "e" => ResizeDirection::East,
+        "w" => ResizeDirection::West,
+        "ne" => ResizeDirection::NorthEast,
+        "nw" => ResizeDirection::NorthWest,
+        "se" => ResizeDirection::SouthEast,
+        "sw" => ResizeDirection::SouthWest,
+        _ => return Ok(()),
+    };
+    window.start_resize_dragging(d).map_err(err)
 }
 
 #[tauri::command]
@@ -503,6 +537,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             set_mode,
             set_level,
+            start_resize,
             show_main,
             hide_main,
             start_drag,
