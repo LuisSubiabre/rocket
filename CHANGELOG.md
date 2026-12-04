@@ -9,6 +9,8 @@ y las versiones usan [versionado semántico](https://semver.org/lang/es/):
 
 ## [Sin publicar]
 
+## [0.2.0] - 2026-12-04
+
 ### Agregado
 - Opción «la ventana queda»: automático, siempre al frente, normal o siempre detrás (como parte del escritorio). En «siempre detrás», el atajo trae Rocket al frente hasta que haces clic en otra ventana.
 - Rocket recuerda dónde dejaste la ventana mediana y vuelve a abrirse ahí.
